@@ -1,49 +1,24 @@
 // Import React and necessary hooks and components
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom"; // For navigation between routes
 import "../assets/styles/dashboard.css"; // Import custom styles for the dashboard
 import resourcesIcon from '/assets/images/resources.png'; // Import Resources icon image
 import progressIcon from '/assets/images/progress.png'; // Import Progress icon image
 import toolsIcon from '/assets/images/toolkit.png'; // Import Tools icon image
+import gamesIcon from '/assets/images/toolkit.png'; // Import Games icon image
+import Profile from './profile'; // Import the Profile component
+import { useAuth } from '../hooks/useAuth'; // Import auth hook for the logged-in user
 
 // Define the DashboardContent functional component
 const DashboardContent = () => {
+  const { user, loading } = useAuth();
+
   // State to manage whether the profile section is open or closed
   const [isProfileOpen, setProfileOpen] = useState(false);
 
-  // State to manage whether the user is in editing mode for profile details
-  const [isEditing, setIsEditing] = useState(false);
-
-  // State to store profile details
-  const [profileDetails, setProfileDetails] = useState({
-    name: "John Doe",
-    email: "johndoe@example.com",
-  });
-
   // Function to toggle the visibility of the profile section
   const toggleProfile = () => {
-    setProfileOpen(!isProfileOpen); // Toggle the profile section state
-    setIsEditing(false); // Exit editing mode if the profile is closed
-  };
-
-  // Function to toggle editing mode
-  const handleEditToggle = () => {
-    setIsEditing(!isEditing); // Toggle editing state
-  };
-
-  // Function to handle input changes for profile details
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setProfileDetails((prevDetails) => ({
-      ...prevDetails, // Retain existing profile details
-      [name]: value, // Update the specific field with the new value
-    }));
-  };
-
-  // Function to save edited profile details
-  const handleSave = () => {
-    setIsEditing(false); // Exit editing mode
-    // Save logic (e.g., API call) can be implemented here
+    setProfileOpen(!isProfileOpen);
   };
 
   return (
@@ -52,7 +27,7 @@ const DashboardContent = () => {
       {/* Top Bar Section */}
       <div className="top-bar">
         <div className="heading">
-          <h1>Learn from the best</h1> {/* Dashboard title */}
+          <h1>{loading ? "Loading..." : `Welcome back, ${user?.displayName?.split(" ")[0] || "Learner"}!`}</h1>
         </div>
         <div className="right-section">
           <div className="profile" onClick={toggleProfile}> {/* Profile icon and button */}
@@ -63,51 +38,7 @@ const DashboardContent = () => {
       </div>
 
       {/* Profile Section */}
-      {isProfileOpen && (
-        <div className="profile-section"> {/* Container for the profile details */}
-          <h2>Your Profile</h2> {/* Profile section heading */}
-          <p>View and edit your personal details.</p> {/* Description */}
-          <ul>
-            <li>
-              <span>Name: </span>
-              {isEditing ? (
-                <input
-                  type="text"
-                  name="name"
-                  value={profileDetails.name}
-                  onChange={handleChange}
-                />
-              ) : (
-                <span>{profileDetails.name}</span>
-              )}
-            </li>
-            <li>
-              <span>Email: </span>
-              {isEditing ? (
-                <input
-                  type="email"
-                  name="email"
-                  value={profileDetails.email}
-                  onChange={handleChange}
-                />
-              ) : (
-                <span>{profileDetails.email}</span>
-              )}
-            </li>
-            <li>
-              {isEditing ? (
-                <button onClick={handleSave}>Save</button> /* Save button */
-              ) : (
-                <button onClick={handleEditToggle}>Edit Profile</button> /* Edit button */
-              )}
-            </li>
-            <li><Link to="/login">Logout</Link> {/* Logout button/link */}</li>
-          </ul>
-          <button onClick={() => setProfileOpen(false)} className="close-button"> {/* Close button */}
-            Close
-          </button>
-        </div>
-      )}
+      {isProfileOpen && <Profile onClose={() => setProfileOpen(false)} />}
 
       {/* Card Container */}
       <div className="card-container"> {/* Container for the feature cards */}
@@ -123,6 +54,20 @@ const DashboardContent = () => {
             <img src={resourcesIcon} alt="Resources Icon" className="card-icon" /> {/* Card icon */}
             <h2>Resources</h2> {/* Card title */}
             <p>Access dictionaries, e-books, infographics, and podcasts.</p> {/* Card description */}
+          </Link>
+        </div>
+        <div className="card"> {/* Card for progress tracking */}
+          <Link to="progress">
+            <img src={progressIcon} alt="Progress Icon" className="card-icon" /> {/* Card icon */}
+            <h2>Progress</h2> {/* Card title */}
+            <p>Track your learning journey with detailed charts.</p> {/* Card description */}
+          </Link>
+        </div>
+        <div className="card"> {/* Card for games */}
+          <Link to="games">
+            <img src={gamesIcon} alt="Games Icon" className="card-icon" /> {/* Card icon */}
+            <h2>Games</h2> {/* Card title */}
+            <p>Play fun English games to boost your vocabulary.</p> {/* Card description */}
           </Link>
         </div>
       </div>

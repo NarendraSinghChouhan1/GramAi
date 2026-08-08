@@ -1,5 +1,4 @@
 // Import necessary dependencies
-import React from "react";
 import { doSignInWithGoogle } from "../../firebase"; // Import the Google sign-in function
 import { useNavigate } from 'react-router-dom'; // Import useNavigate for page navigation
 import '../assets/styles/googlesignin.css'; // Import CSS for styling the Google Sign-In button

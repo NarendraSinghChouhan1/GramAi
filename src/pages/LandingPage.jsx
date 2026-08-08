@@ -1,6 +1,5 @@
 // Importing necessary components for the landing page
 import Header from '../components/Header'; // Importing the Header component
-import Contact from '../components/Contact'; // Importing the Contact component (not used in the current render)
 import MainContent from '../components/MainContent'; // Importing the MainContent component for the main content area
 import MissionSection from '../components/MissionSection'; // Importing the MissionSection component to display the mission statement
 import Footer from '../components/Footer'; // Importing the Footer component

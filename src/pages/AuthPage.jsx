@@ -1,5 +1,5 @@
 // Importing necessary modules and components
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { auth } from '../../firebase'; // Importing firebase authentication
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth'; // Importing firebase authentication methods
 import { useNavigate } from 'react-router-dom'; // Importing the navigate function for routing

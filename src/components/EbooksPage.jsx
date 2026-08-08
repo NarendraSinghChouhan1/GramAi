@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
+import { API_URL } from '../api';
 import '../assets/styles/EbooksPage.css'; // Import specific styles for the EbooksPage
 
 // Component to render the EbooksPage
@@ -39,7 +40,7 @@ const EbooksPage = () => {
     setLoading(true); // Set loading state to true while fetching data
     try {
       // Fetch book summary from the server
-      const response = await fetch(`http://localhost:8000/get-summary?book=${searchTerm}`);
+      const response = await fetch(`${API_URL}/get-summary?book=${searchTerm}`);
       const data = await response.json();
 
       // Check if the response is successful
@@ -48,7 +49,7 @@ const EbooksPage = () => {
       } else {
         setSummary('Book not found'); // Handle case when book is not found
       }
-    } catch (error) {
+    } catch {
       setSummary('Error fetching summary'); // Handle errors in fetching
     } finally {
       setLoading(false); // Set loading state to false

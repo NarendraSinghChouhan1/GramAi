@@ -82,8 +82,7 @@ def get_transcription_result_url(url):
             return data, data['error']
 
         print("waiting for 1 seconds")
-        # Uncomment the line below to wait before polling again
-        # time.sleep(1)
+        time.sleep(1)
 
 
 def save_transcript(url, title):

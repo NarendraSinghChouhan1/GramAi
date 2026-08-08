@@ -1,0 +1,13 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# Set at build time so the frontend knows where the FastAPI backend lives.
+[build.environment]
+  VITE_API_URL = "https://your-backend.hf.space"
+
+# SPA fallback: let React Router handle all routes.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

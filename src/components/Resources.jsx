@@ -1,5 +1,4 @@
 // Importing React and Link component from react-router-dom for navigation
-import React from 'react';
 import { Link } from 'react-router-dom';
 // Importing optional CSS file for styling the Resources component
 // import '../assets/styles/Resources.css'; // Optional: if you use CSS for Resources

@@ -1,4 +1,5 @@
 // Import images to be used in the main content sections
+import { Link } from 'react-router-dom'
 import boygirltalking from '../../public/assets/images/boyandgirltalking.jpg'
 import image2 from '../../public/assets/images/image2.jpg'
 import image3 from '../../public/assets/images/image3.png'
@@ -15,8 +16,8 @@ const MainContent = () => {
             <h1>Unlock Your Communication Potential with GramAi</h1>
             <div className="buttons">
               {/* Call-to-action buttons for the first section */}
-              <a className="get-started" href="#">Get Started</a>
-              <a className="unlock-voice" href="#">Unlock Your Voice</a>
+              <Link className="get-started" to="/login">Get Started</Link>
+              <Link className="unlock-voice" to="/login">Unlock Your Voice</Link>
             </div>
           </div>
           <div className="image-content">
@@ -40,7 +41,7 @@ const MainContent = () => {
             <p>At GramAi, we believe that effective communication is the foundation for personal and professional success.</p>
             <div className="buttons">
               {/* Call-to-action button for enhancing skills */}
-              <a className="get-started" href="#">Enhance Your Skills</a>
+              <Link className="get-started" to="/login">Enhance Your Skills</Link>
             </div>
           </div>
         </div>
@@ -54,7 +55,7 @@ const MainContent = () => {
             <p>Our AI-driven platform adapts to your unique needs, providing personalized feedback to help you achieve mastery in communication skills.</p>
             <div className="buttons">
               {/* Call-to-action button for starting the improvement journey */}
-              <a className="get-started" href="#">Start Improving</a>
+              <Link className="get-started" to="/login">Start Improving</Link>
             </div>
           </div>
           <div className="image-content">

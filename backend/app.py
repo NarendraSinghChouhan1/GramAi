@@ -1,113 +1,121 @@
-from fastapi import FastAPI, UploadFile, File  # Import FastAPI and related modules
-from fastapi.responses import JSONResponse  # Import JSONResponse for HTTP responses
-from pydantic import BaseModel  # Import BaseModel for request/response models
-import threading  # Import threading for running tasks concurrently
-from record_mic import record_audio  # Import function for recording audio
-from api_02 import upload, save_transcript  # Import upload and save_transcript functions
-import os  # Import os for file system operations
-from api_secrets import GROQ_API_KEY, prompt  # Import API secrets
-from groq import Groq  # Import Groq library for AI-powered processing
-import random  # Import random for random operations
+from fastapi import FastAPI, UploadFile, File
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+import threading
+from record_mic import record_audio
+from api_02 import upload, save_transcript
+import os
+import random
+import json
+import requests
+from api_secrets import GROQ_API_KEY as SECRET_GROQ_API_KEY
 
-# Initialize the Groq client with the provided API key
-client = Groq(api_key=GROQ_API_KEY)
+GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_API_KEY = os.environ.get("GROQ_API_KEY") or SECRET_GROQ_API_KEY
+GROQ_MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
 
-# Initialize the FastAPI application
+def groq_chat(messages, temperature=0):
+    """Call the Groq API and return the response content."""
+    if not GROQ_API_KEY:
+        raise RuntimeError(
+            "GROQ_API_KEY is not set. Add it to your environment (e.g. .env) or "
+            "backend/api_secrets.py."
+        )
+    headers = {
+        "Authorization": f"Bearer {GROQ_API_KEY}",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "model": GROQ_MODEL,
+        "messages": messages,
+        "stream": False,
+        "temperature": temperature,
+    }
+    try:
+        resp = requests.post(
+            GROQ_API_URL,
+            json=payload,
+            headers=headers,
+            timeout=120,
+        )
+        resp.raise_for_status()
+        return resp.json()["choices"][0]["message"]["content"]
+    except Exception as e:
+        print(f"Groq API error: {e}")
+        raise
+
 app = FastAPI()
 
-from fastapi.middleware.cors import CORSMiddleware  # Import middleware for CORS handling
+from fastapi.middleware.cors import CORSMiddleware
 
-# Configure Cross-Origin Resource Sharing (CORS) to allow frontend communication
+# Allow any local dev origins, or override with CORS_ORIGINS (comma-separated)
+# in production (e.g. CORS_ORIGINS=https://gramaianewwaytolearn.netlify.app).
+default_origins = ["http://localhost:5173", "http://127.0.0.1:5173"]
+cors_origins = os.environ.get("CORS_ORIGINS", ",".join(default_origins)).split(",")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],  # Allowed origin for frontend
-    allow_credentials=True,  # Allow credentials (cookies, headers)
-    allow_methods=["*"],  # Allow all HTTP methods
-    allow_headers=["*"],  # Allow all headers
+    allow_origins=[o.strip() for o in cors_origins if o.strip()],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
-# Variables for managing recording state and output filename
-recording_thread = None  # Thread object for recording
-recording_active = False  # Boolean flag to check recording status
-recorded_filename = "output.wav"  # Default filename for recorded audio
+recording_thread = None
+recording_active = False
+recorded_filename = "output.wav"
 
 
 class TranscriptionResponse(BaseModel):
-    """
-    Model for the transcription response.
-    """
-    message: str  # Response message
-    content: str = ""  # Transcription content (default: empty)
+    message: str
+    content: str = ""
 
 
 def process_audio():
-    """
-    Process the recorded audio to transcribe and save the transcript.
-    Uploads the recorded audio and saves the transcription.
-    """
     global recorded_filename
-    # Upload the recorded audio and get the URL
     audio_url = upload(recorded_filename)
-    # Save the transcription using the uploaded audio URL
     save_transcript(audio_url, "file_title")
 
 
 @app.post("/start-recording")
 def start_recording():
-    """
-    API endpoint to start recording audio.
-    Starts a new thread for audio recording.
-    """
     global recording_thread, recording_active
 
     if recording_active:
-        # If a recording is already in progress, return an error response
         return JSONResponse(
             status_code=400, content={"message": "Recording is already in progress."}
         )
 
-    recording_active = True  # Set the recording state to active
-
-    # Create and start a new thread for audio recording
+    recording_active = True
     recording_thread = threading.Thread(
         target=record_audio, args=(recorded_filename, lambda: recording_active)
     )
     recording_thread.start()
-
-    # Return a success message
     return {"message": "Recording started."}
 
 
 @app.post("/stop-recording", response_model=TranscriptionResponse)
 def stop_recording():
-    """
-    API endpoint to stop the audio recording and process the transcript.
-    """
     global recording_active
 
     if not recording_active:
-        # If no recording is in progress, return an error response
         return JSONResponse(
             status_code=400, content={"message": "No recording in progress to stop."}
         )
 
-    recording_active = False  # Set the recording state to inactive
+    recording_active = False
 
     if recording_thread and recording_thread.is_alive():
-        # Wait for the recording thread to finish
         recording_thread.join()
 
-    # Process the recorded audio file
     process_audio()
 
-    output_file = "file_title.txt"  # Expected output file for transcription
+    output_file = "file_title.txt"
     if os.path.exists(output_file):
-        # If transcription file exists, read and return its content
         with open(output_file, "r") as file:
             content = file.read()
         return TranscriptionResponse(message="Recording stopped.", content=content)
     else:
-        # If no transcription file is found, return a message
         return TranscriptionResponse(
             message="Recording stopped, but no transcription found."
         )
@@ -115,29 +123,36 @@ def stop_recording():
 
 @app.get("/get-transcription", response_model=TranscriptionResponse)
 def get_transcription():
-    """
-    API endpoint to retrieve the transcription of the recorded audio.
-    Reads the transcription file and enhances the response using Groq API.
-    """
-    output_file = "file_title.txt"  # Path to the transcription file
+    output_file = "file_title.txt"
 
     if os.path.exists(output_file):
-        # If the transcription file exists, read its content
         with open(output_file, "r") as file:
             transcription_content = file.read()
-            # Enhance the transcription using the Groq API
-            enhanced_response = getGroqResponse(prompt, transcription_content)
-            print('enhanced_response', enhanced_response)  # Log the enhanced response for debugging
+
+        analysis_prompt = (
+            "You are given a response from a transcription API with start time, "
+            "end time, and confidence score of words spoken. Analyse the data and "
+            "respond ONLY with valid JSON in this format: "
+            '{"fluency_score": <int 0-100 based on start/end times>, '
+            '"pronunciation_score": <int 0-100 based on confidence scores>, '
+            '"mispronounced": [<list of words with confidence < 0.85, no duplicates>]}. '
+            "No extra text, just the JSON."
+        )
+
+        enhanced_response = groq_chat(
+            [{"role": "user", "content": f"{analysis_prompt}\n\nTranscription:\n{transcription_content}"}],
+            temperature=0,
+        )
+        print("enhanced_response", enhanced_response)
         return TranscriptionResponse(
             message="Transcription retrieved successfully.", content=enhanced_response
         )
     else:
-        # If no transcription file exists, return a response indicating this
         return TranscriptionResponse(
             message="No transcription available.", content=""
         )
 
-# Static list of books with their details
+
 books = [
     {"name": "Ikigai", "image": "/images/ikigai.jpg", "pdfUrl": "/pdf/ikigai.pdf"},
     {"name": "The Art of Happiness", "image": "/images/happiness.jpg", "pdfUrl": "/pdf/art_of_happiness.pdf"},
@@ -147,226 +162,223 @@ books = [
     {"name": "12 Rules for Life", "image": "/images/rules_12.jpg", "pdfUrl": "/pdf/rules_12.pdf"}
 ]
 
-# Model for the summary response
+
 class SummaryResponse(BaseModel):
-    """
-    Model to structure the response for a book summary.
-    """
-    summary: str  # Summary of the book
+    summary: str
 
-# Function to call the Groq API and get the summary
-def get_groq_summary(book_name: str) -> str:
-    """
-    Generate a summary of a book using the Groq API.
-    """
-    prompt = f"Give a summary of the book '{book_name}'"
-    
-    try:
-        # Call the Groq API to generate the book summary
-        completion = client.chat.completions.create(
-            model="llama3-8b-8192",  # Model used for summarization
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0
-        )
-        return completion.choices[0].message.content  # Extract the summary content
-    except Exception as e:
-        print(f"Error generating summary from Groq: {e}")  # Log the error
-        return "An error occurred while generating the summary."
 
-# Model for feedback response
+@app.get("/get-summary", response_model=SummaryResponse)
+async def get_summary(book: str):
+    book_found = next((b for b in books if b["name"].lower() == book.lower()), None)
+
+    if not book_found:
+        return JSONResponse(status_code=404, content={"error": "Book not found"})
+
+    summary = groq_chat(
+        [{"role": "user", "content": f"Give a summary of the book '{book_found['name']}'"}],
+        temperature=0,
+    )
+    print("summary", summary)
+    return SummaryResponse(summary=summary)
+
+
 class FeedbackResponse(BaseModel):
-    """
-    Model to structure the feedback response.
-    """
-    transcription: str  # Original transcription
-    grammar_feedback: str  # Grammar-related feedback
-    suggested_sentence: str  # Suggested corrections or improvements
+    transcription: str
+    grammar_feedback: str
+    suggested_sentence: str
 
-# Function to get feedback from the Groq API
-def get_groq_feedback(transcription: str) -> FeedbackResponse:
-    """
-    Get feedback from the Groq API based on the transcription.
-    """
-    try:
-        # Prompt to analyze transcription for grammar issues
-        prompt = (
-            f"Analyze this English transcription for grammar not the capitalization and full stops but any other general issues. "
-            f"Note: Don't respond with analysis if the text is in Hinglish or any other language. Respond only if it is in English; "
-            f"if any other language, respond as 'Speak in English'.\n\n{transcription}"
-        )
-        # Call the Groq API for feedback
-        completion = client.chat.completions.create(
-            model="llama3-8b-8192",
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0,
-        )
-        feedback = completion.choices[0].message.content
-        # Process response into structured feedback
-        return FeedbackResponse(
-            transcription=transcription,
-            grammar_feedback=feedback,
-            suggested_sentence="Suggested sentence or corrections go here.",
-        )
-    except Exception as e:
-        print(f"Error with Groq API: {e}")  # Log the error
-        return FeedbackResponse(
-            transcription=transcription,
-            grammar_feedback="Error generating feedback.",
-            suggested_sentence="Error generating suggestions."
-        )
-
-# Model for speech feedback request
-class SpeechFeedbackRequest(BaseModel):
-    """
-    Model to structure the request for speech feedback.
-    """
-    speech_text: str  # Text derived from speech
 
 @app.post("/speech/feedback", response_model=FeedbackResponse)
-async def analyze_speech(request: SpeechFeedbackRequest):
-    """
-    API endpoint to analyze speech transcription and provide feedback.
-    """
-    speech_text = request.speech_text
+async def analyze_speech(request: dict):
+    speech_text = request.get("speech_text", "")
 
     if not speech_text.isascii():
-        # If the speech text contains non-English characters, return an error
         return JSONResponse(
             status_code=400,
             content={"error": "Non-English speech detected. Please speak in English."},
         )
-    
-    # Get feedback using the Groq API
-    feedback = get_groq_feedback(speech_text)
-    return feedback
 
-# FastAPI route to get the summary of a book
-@app.get("/get-summary", response_model=SummaryResponse)
-async def get_summary(book: str):
-    """
-    API endpoint to retrieve the summary of a specific book.
-    """
-    # Check if the book exists in the static list
-    book_found = next((book_item for book_item in books if book_item["name"].lower() == book.lower()), None)
-    
-    if not book_found:
-        # If the book is not found, return a 404 error
-        return JSONResponse(status_code=404, content={"error": "Book not found"})
-    
-    # Fetch summary from Groq API
-    summary = get_groq_summary(book_found["name"])
-    print('summary', summary)  # Log the summary for debugging
-    
-    return SummaryResponse(summary=summary)
+    prompt = (
+        "Analyze this English transcription for grammar issues (not capitalization "
+        "and full stops, but any other general issues). "
+        "Note: Don't respond with analysis if the text is in Hinglish or any other language. "
+        "Respond only if it is in English; if any other language, respond with the exact "
+        "text 'Speak in English'.\n\n"
+        f"Transcription:\n{speech_text}\n\n"
+        "Respond ONLY with valid JSON (no markdown, no extra text) in this format:\n"
+        '{"grammar_feedback": "<short feedback on the grammar issues found>", '
+        '"suggested_sentence": "<a corrected version of the transcription, fixing grammar issues>"}\n'
+        "If the text is not English, return the JSON with grammar_feedback and "
+        "suggested_sentence both set to 'Speak in English'."
+    )
 
-# Function to generate a response using the Groq API
-def getGroqResponse(prompt: str, content: str) -> str:
-    """
-    Generate a response using the Groq API.
-    """
     try:
-        # Call the Groq API to generate the response
-        completion = client.chat.completions.create(
-            model="llama3-8b-8192",
-            messages=[
-                {
-                    "role": "user",
-                    "content": f"{prompt}\n\nTranscription:\n{content}",
-                }
-            ],
+        feedback = groq_chat([{"role": "user", "content": prompt}], temperature=0)
+        feedback = feedback.strip()
+        if feedback.startswith("```"):
+            feedback = feedback.split("\n", 1)[1]
+            if feedback.endswith("```"):
+                feedback = feedback[:-3]
+            feedback = feedback.strip()
+
+        try:
+            data = json.loads(feedback)
+            grammar_feedback = data.get("grammar_feedback", feedback)
+            suggested_sentence = data.get("suggested_sentence", "")
+        except json.JSONDecodeError:
+            grammar_feedback = feedback
+            suggested_sentence = ""
+
+        return FeedbackResponse(
+            transcription=speech_text,
+            grammar_feedback=grammar_feedback,
+            suggested_sentence=suggested_sentence,
+        )
+    except Exception as e:
+        print(f"Error with Ollama: {e}")
+        return FeedbackResponse(
+            transcription=speech_text,
+            grammar_feedback="Error generating feedback.",
+            suggested_sentence="",
+        )
+
+
+class PronunciationCheckRequest(BaseModel):
+    target_text: str
+    spoken_text: str
+
+
+class PronunciationCheckResponse(BaseModel):
+    overall_score: int = 0
+    accuracy_score: int = 0
+    fluency_score: int = 0
+    spoken_text: str = ""
+    target_text: str = ""
+    mispronounced_words: list = []
+    feedback: str = ""
+    tips: list = []
+
+
+@app.post("/api/pronunciation-check", response_model=PronunciationCheckResponse)
+async def check_pronunciation(request: PronunciationCheckRequest):
+    target = request.target_text.strip()
+    spoken = request.spoken_text.strip()
+
+    if not target or not spoken:
+        return JSONResponse(status_code=400, detail="Both target_text and spoken_text are required.")
+
+    prompt_text = f"""You are an English pronunciation coach. Compare the target sentence with what the user actually spoke.
+
+Target sentence: "{target}"
+User spoke: "{spoken}"
+
+Analyze the pronunciation and respond ONLY with valid JSON (no markdown, no extra text) in this exact format:
+{{
+  "overall_score": <integer 0-100>,
+  "accuracy_score": <integer 0-100 based on how many words matched>,
+  "fluency_score": <integer 0-100 based on completeness and flow>,
+  "mispronounced_words": [<list of objects with "word" and "suggestion" fields for words that were wrong or missing, use phonetic hints as suggestion>],
+  "feedback": "<2-3 sentence overall feedback on their pronunciation>",
+  "tips": [<list of 2-3 specific improvement tips>]
+}}
+
+Scoring guidelines:
+- accuracy_score: Compare word-by-word. +10 for each correct word, penalties for wrong/missing/extra words
+- fluency_score: Based on completeness - did they say all the words? Any extra filler words?
+- overall_score: Weighted average (60% accuracy + 40% fluency)
+- mispronounced_words: List words that were wrong, missing, or significantly altered. Include a phonetic suggestion.
+- Be encouraging but honest in feedback.
+- Tips should be specific and actionable."""
+
+    try:
+        response_text = groq_chat(
+            [{"role": "user", "content": prompt_text}],
             temperature=0,
         )
-        print('completion', completion)  # Log the completion response
-        return completion.choices[0].message.content  # Extract the response content
+        response_text = response_text.strip()
+
+        if response_text.startswith("```"):
+            response_text = response_text.split("\n", 1)[1]
+            if response_text.endswith("```"):
+                response_text = response_text[:-3]
+            response_text = response_text.strip()
+
+        data = json.loads(response_text)
+
+        return PronunciationCheckResponse(
+            overall_score=min(100, max(0, int(data.get("overall_score", 0)))),
+            accuracy_score=min(100, max(0, int(data.get("accuracy_score", 0)))),
+            fluency_score=min(100, max(0, int(data.get("fluency_score", 0)))),
+            spoken_text=spoken,
+            target_text=target,
+            mispronounced_words=data.get("mispronounced_words", []),
+            feedback=data.get("feedback", ""),
+            tips=data.get("tips", []),
+        )
+    except json.JSONDecodeError:
+        return JSONResponse(status_code=500, detail="Failed to parse AI response. Please try again.")
     except Exception as e:
-        print(f"Error generating response from Groq: {e}")  # Log the error
-        return "An error occurred while generating the enhanced transcription report."
-
-# MongoDB connection setup
-from pymongo import MongoClient  # Import MongoClient to connect to MongoDB
-from urllib.parse import quote_plus  # Import for encoding MongoDB credentials
-import random  # Import random for random operations
-
-# Encode username and password for MongoDB connection
-username = quote_plus("su-22012")
-password = quote_plus("Narendra123@#")
+        print(f"Error in pronunciation check: {e}")
+        return JSONResponse(status_code=500, detail="An error occurred during analysis. Please try again.")
 
 
-# Construct the MongoDB URI with encoded username and password for secure access
-uri = f"mongodb+srv://{username}:{password}@gramai.jc23s.mongodb.net/?retryWrites=true&w=majority&appName=GramAi"
+collection = None
 
-# Create a MongoDB client using the constructed URI
-client = MongoClient(uri)
+# Optional MongoDB connection (enable by setting MONGO_URI).
+try:
+    if os.environ.get("MONGO_URI"):
+        from pymongo import MongoClient
 
-# Connect to the database named 'gramai_database'
-db = client['gramai_database']
+        mongo_client = MongoClient(os.environ["MONGO_URI"])
+        db = mongo_client["gramai_database"]
+        collection = db["pronunciation_texts"]
+except Exception as e:
+    print(f"MongoDB connection failed (using fallback sentences): {e}")
+    collection = None
 
-# Select the collection named 'pronunciation_texts' from the database
-collection = db['pronunciation_texts']
-
-@app.get("/get-random-sentence")
-async def get_random_sentence(level: str):
-    """
-    API endpoint to retrieve a random sentence from the database based on the specified level.
-    """
-    # Validate the provided level to ensure it's one of the predefined categories
-    if level not in ["Easy", "Medium", "Hard"]:
-        return {"error": "Invalid level"}  # Return an error if the level is invalid
-    
-    # Build a query to find documents containing the specified level's text
-    query = {level.lower() + 'text': {"$exists": True}}
-    
-    # Retrieve all matching documents from the collection
-    documents = list(collection.find(query))
-    
-    # Check if no documents were found for the specified level
-    if not documents:
-        return {"error": f"No data found for {level} level"}  # Return an error if no data is available
-    
-    # Randomly select one document from the retrieved list
-    selected_document = random.choice(documents)
-    
-    # Extract and return the text corresponding to the specified level
-    return {"text": selected_document.get(level.lower() + 'text')}
-
-# Predefined lists of sentences categorized by difficulty level
 easy_sentences = [
     "The cat is on the mat.",
     "She likes to read books.",
-    "He plays football every day."
+    "He plays football every day.",
+    "I have a red apple.",
+    "The sun is bright today."
 ]
 
 medium_sentences = [
     "The quick brown fox jumps over the lazy dog.",
     "She traveled to many countries last year.",
-    "They enjoy hiking in the mountains during the weekends."
+    "They enjoy hiking in the mountains during the weekends.",
+    "The library has an extensive collection of rare manuscripts.",
+    "Environmental conservation requires collective action from all communities."
 ]
 
 hard_sentences = [
     "Despite the challenges, he managed to finish the project ahead of the deadline.",
     "The research findings suggested that the correlation between the variables was not statistically significant.",
-    "The complexity of the problem required an innovative solution to achieve optimal results."
+    "The complexity of the problem required an innovative solution to achieve optimal results.",
+    "The juxtaposition of contemporary architectural elements with historical facades creates a fascinating urban landscape.",
+    "Metamorphosis, an enigmatic phenomenon observed in entomology, exemplifies the intricate biological processes governing insect development."
 ]
+
 
 @app.get("/get-random-sentence")
 async def get_random_sentence(level: str):
-    """
-    API endpoint to retrieve a random sentence from predefined lists based on the specified level.
-    """
-    # Validate the provided level to ensure it's one of the predefined categories
     if level not in ["Easy", "Medium", "Hard"]:
-        return {"error": "Invalid level"}  # Return an error if the level is invalid
-    
-    # Select the appropriate list of sentences based on the level
-    if level == "Easy":
-        sentences = easy_sentences
-    elif level == "Medium":
-        sentences = medium_sentences
-    elif level == "Hard":
-        sentences = hard_sentences
-    
-    # Randomly select one sentence from the selected list
-    selected_sentence = random.choice(sentences)
-    
-    # Return the selected sentence as the response
-    return {"text": selected_sentence}
+        return {"error": "Invalid level"}
+
+    try:
+        if collection is not None:
+            query = {level.lower() + 'text': {"$exists": True}}
+            documents = list(collection.find(query))
+            if documents:
+                selected_document = random.choice(documents)
+                return {"text": selected_document.get(level.lower() + 'text')}
+    except Exception as e:
+        print(f"MongoDB fallback: {e}")
+
+    fallback = {
+        "Easy": easy_sentences,
+        "Medium": medium_sentences,
+        "Hard": hard_sentences,
+    }
+    return {"text": random.choice(fallback[level])}

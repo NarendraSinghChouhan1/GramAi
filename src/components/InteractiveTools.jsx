@@ -1,12 +1,13 @@
 // Import necessary dependencies
-import React, { useState } from "react";
+import { useState } from "react";
 import { Routes, Route, Link } from "react-router-dom"; // Import for navigation and routing
 import pronounciationImage from '/assets/images/pronounciation.png'; // Import image for pronunciation card
 import mic from '/assets/images/microphone.png'; // Import image for speech practice card
 
 // Import components for routing
-import PronunciationTrainer from "./PronounciationTrainer";
+import PronunciationChecker from "./PronounciationTrainer";
 import SpeechPractice from './SpeechPractice';
+import Profile from './profile';
 
 // InteractiveTools component - main container for interactive tools
 const InteractiveTools = () => {
@@ -67,7 +68,7 @@ const InteractiveTools = () => {
           }
         />
         {/* Route for Pronunciation Trainer */}
-        <Route path="pronunciation-trainer" element={<PronunciationTrainer />} />
+        <Route path="pronunciation-trainer" element={<PronunciationChecker />} />
         {/* Route for Speech Practice */}
         <Route path="speech-practice" element={<SpeechPractice />} />
       </Routes>

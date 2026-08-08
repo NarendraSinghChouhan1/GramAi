@@ -53,3 +53,12 @@
     flex: 1;
     margin-left: 20px;
 }
+.contact-success {
+    margin: 20px 0;
+    padding: 14px 20px;
+    background-color: #e8f5e9;
+    color: #2e7d32;
+    border: 1px solid #a5d6a7;
+    border-radius: 6px;
+    font-size: 1rem;
+}

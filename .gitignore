@@ -22,3 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Backend
+backend/venv/
+backend/__pycache__/
+*.pyc
+backend/api_secrets.py

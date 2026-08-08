@@ -1,6 +1,3 @@
-// Import React library
-import React from 'react';
-
 // Define the Courses functional component
 const Courses = () => {
   return (

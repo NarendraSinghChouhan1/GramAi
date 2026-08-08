@@ -1,5 +1,4 @@
 // Importing necessary modules and components
-import React from 'react'; // React library for building the UI
 import { Routes, Route } from 'react-router-dom'; // Importing Routes and Route for routing
 import Sidebar from '../components/Sidebar'; // Importing Sidebar component for navigation
 import DashboardContent from '../components/DashboardContent'; // Importing the main dashboard content component
@@ -8,6 +7,7 @@ import Resources from '../components/Resources'; // Importing Resources componen
 import Progress from '../components/Progress'; // Importing Progress component
 import Dictionary from '../components/Dictionary'; // Importing Dictionary component from resources
 import EbooksPage from '../components/EbooksPage'; // Importing EbooksPage component from resources
+import Games from '../components/Games'; // Importing Games component for interactive games
 import '../assets/styles/dashboard.css'; // Importing the CSS file for styling the dashboard page
 
 const DashboardPage = () => {
@@ -23,6 +23,7 @@ const DashboardPage = () => {
           <Route path="resources/dictionary" element={<Dictionary />} /> {/* Route to Dictionary under Resources */}
           <Route path="resources/ebooksPage" element={<EbooksPage />} /> {/* Route to Ebooks Page under Resources */}
           <Route path="progress" element={<Progress />} /> {/* Route to Progress section */}
+          <Route path="games/*" element={<Games />} /> {/* Route to Games section */}
         </Routes>
       </div>
     </div>

@@ -1,8 +1,19 @@
 // Importing React and NavLink from react-router-dom for navigation links
-import React from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
+import { doSignOut } from "../hooks/useAuth";
 
 const Sidebar = () => {
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    try {
+      await doSignOut();
+      navigate("/");
+    } catch (error) {
+      console.error("Logout error:", error);
+    }
+  };
+
   return (
     <div className="sidebar"> {/* Sidebar container */}
       <h1>GramAi</h1> {/* Title for the sidebar */}
@@ -21,11 +32,21 @@ const Sidebar = () => {
       <NavLink to="/dashboard/resources" className="nav-item">
         <i className="fas fa-book"></i> Resources {/* Icon and text for Resources */}
       </NavLink>
-      
-      {/* Navigation link to the login page */}
-      <NavLink to="/login" className="logout">
-        Logout {/* Text for the logout link */}
+
+      {/* Navigation link to the games page */}
+      <NavLink to="/dashboard/games" className="nav-item">
+        <i className="fas fa-gamepad"></i> Games {/* Icon and text for Games */}
       </NavLink>
+
+      {/* Navigation link to the progress page */}
+      <NavLink to="/dashboard/progress" className="nav-item">
+        <i className="fas fa-chart-line"></i> Progress {/* Icon and text for Progress */}
+      </NavLink>
+
+      {/* Logout button */}
+      <button className="logout" onClick={handleLogout}>
+        <i className="fas fa-sign-out-alt"></i> Logout
+      </button>
     </div>
   );
 };

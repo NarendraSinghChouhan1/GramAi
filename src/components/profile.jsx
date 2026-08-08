@@ -1,22 +1,30 @@
 // Import necessary modules and components
-import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth, doSignOut } from "../hooks/useAuth";
 import "../assets/styles/dashboard.css";
 
 // Profile component definition
 const Profile = ({ onClose }) => {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+
   // State for controlling the edit mode (true = editing, false = viewing)
   const [isEditing, setIsEditing] = useState(false);
 
   // State for storing profile details (name and email)
   const [profileDetails, setProfileDetails] = useState({
-    name: "John Doe",
-    email: "johndoe@example.com",
+    name: user?.displayName || "Learner",
+    email: user?.email || "No email",
   });
 
   // Toggle the editing state
   const handleEditToggle = () => {
     setIsEditing(!isEditing);
+    setProfileDetails({
+      name: user?.displayName || profileDetails.name,
+      email: user?.email || profileDetails.email,
+    });
   };
 
   // Handle changes to input fields (name, email) during editing
@@ -32,6 +40,16 @@ const Profile = ({ onClose }) => {
   const handleSave = () => {
     setIsEditing(false);
     // Add save logic (e.g., API call to save profile data)
+  };
+
+  // Sign the user out and return to the landing page
+  const handleLogout = async () => {
+    try {
+      await doSignOut();
+      navigate("/");
+    } catch (error) {
+      console.error("Logout error:", error);
+    }
   };
 
   return (
@@ -80,13 +98,17 @@ const Profile = ({ onClose }) => {
         </li>
 
         {/* Button to close the profile section */}
-        <button className="close-button" onClick={onClose}>
-          Close
-        </button>
+        <li>
+          <button className="close-button" onClick={onClose}>
+            Close
+          </button>
+        </li>
 
         {/* Logout button */}
         <li>
-          <Link to="/login">Logout</Link>
+          <button className="close-button" onClick={handleLogout}>
+            Logout
+          </button>
         </li>
       </ul>
     </div>
